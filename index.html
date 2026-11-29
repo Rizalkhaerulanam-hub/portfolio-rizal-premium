@@ -65,9 +65,7 @@
         backdrop-filter: blur(10px);
         -webkit-backdrop-filter: blur(10px);
       }
-      .entry-gate[hidden] {
-        display: none;
-      }
+      .entry-gate[hidden] { display: none; }
       .entry-gate__card {
         width: 100%;
         max-width: 420px;
@@ -93,27 +91,28 @@
         line-height: 1.18;
       }
       .entry-gate__desc {
-        margin: 0 0 22px;
+        margin: 0 0 18px;
         color: var(--muted);
-        font-size: 0.94rem;
-        line-height: 1.6;
+        font-size: 0.92rem;
+        line-height: 1.55;
       }
-      .entry-gate__btn {
-        width: 100%;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
+      .entry-gate__form { display: grid; gap: 12px; }
+      .entry-gate__form label { display: grid; gap: 6px; font-size: 0.86rem; font-weight: 600; }
+      .entry-gate__form input {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 0.92rem;
       }
       .entry-gate__status {
-        margin: 12px 0 0;
-        font-size: 0.85rem;
+        margin: 10px 0 0;
+        font-size: 0.84rem;
         color: var(--muted);
         min-height: 1.2em;
       }
-      body.auth-locked {
-        overflow: hidden;
-      }
+      body.auth-locked { overflow: hidden; }
       .session-pill {
         display: none;
         align-items: center;
@@ -128,36 +127,29 @@
     </style>
   </head>
   <body>
-    <div
-      id="entryAuthGate"
-      class="entry-gate"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="entryAuthTitle"
-    >
+    <div id="entryAuthGate" class="entry-gate" role="dialog" aria-modal="true" aria-labelledby="entryAuthTitle">
       <div class="entry-gate__card">
         <span class="entry-gate__eyebrow">Rizal Khaerul Anam</span>
-        <h2 id="entryAuthTitle">Masuk untuk melanjutkan</h2>
+        <h2 id="entryAuthTitle">Masuk ke Portofolio</h2>
         <p class="entry-gate__desc">
-          Gunakan akun Google Anda untuk mengakses portofolio dan galeri. Peran
-          pengguna dan admin dikenali secara otomatis oleh sistem.
+          Masukkan email dan nama Anda. Hak akses pengguna maupun admin otomatis dicek dari <code>data/access.json</code>.
         </p>
-        <button
-          id="googleEntryLoginBtn"
-          type="button"
-          class="btn primary entry-gate__btn"
-        >
-          Lanjutkan dengan Google
-        </button>
-        <p
-          id="entryAuthStatus"
-          class="entry-gate__status"
-          role="status"
-          aria-live="polite"
-        ></p>
+        <form id="entryAccessForm" class="entry-gate__form">
+          <label>
+            Email
+            <input id="entryAccessEmail" type="email" placeholder="nama@email.com" required autocomplete="email" />
+          </label>
+          <label>
+            Nama Lengkap (opsional)
+            <input id="entryAccessName" type="text" placeholder="Nama Anda" autocomplete="name" />
+          </label>
+          <button type="submit" class="btn primary" style="width: 100%; justify-content: center; margin-top: 4px;">
+            Lanjutkan
+          </button>
+        </form>
+        <p id="entryAuthStatus" class="entry-gate__status" role="status" aria-live="polite"></p>
       </div>
     </div>
-
     <div class="cursor-glow" aria-hidden="true"></div>
     <a class="skip" href="#main">Lewati ke konten utama</a>
 
@@ -173,21 +165,8 @@
         </nav>
         <div class="actions">
           <span id="headerUserPill" class="session-pill"></span>
-          <a
-            id="headerAdminBtn"
-            class="btn btn-secondary"
-            href="admin.html"
-            style="display: none"
-            >Dashboard Admin</a
-          >
-          <button
-            id="headerLogoutBtn"
-            class="btn btn-secondary"
-            type="button"
-            style="display: none"
-          >
-            Keluar
-          </button>
+          <a id="headerAdminBtn" class="btn btn-secondary" href="admin.html" style="display: none;">Dashboard Admin</a>
+          <button id="headerLogoutBtn" class="btn btn-secondary" type="button" style="display: none;">Keluar</button>
           <a
             class="cv"
             href="assets/Rizal-Khaerul-Anam-CV.pdf"
@@ -210,33 +189,33 @@
 
     <main id="main">
       <div class="hero reveal" id="home">
-        <!-- Element Animasi Background Opsi 1 (Glowing Blobs) -->
-        <div class="hero-bg-anim" aria-hidden="true">
-          <div class="blob blob-1"></div>
-          <div class="blob blob-2"></div>
-        </div>
-
         <div class="wrap">
-          <div>
-            <p class="hi">HALO, SAYA RIZAL</p>
-            <h1>Building digital experiences that <em>matter.</em></h1>
+          <div class="hero-copy">
+            <p class="hi">RIZAL KHAERUL ANAM</p>
+            <h1>
+              Saya membangun pengalaman digital yang <em>jelas</em>,
+              <em>berfungsi</em>, dan terasa <em>nyata.</em>
+            </h1>
             <p class="roles">
-              Mahasiswa Informatika · Web Developer · Desain Grafis · Video
-              Editing · Fotografer · Videografer
+              Mahasiswa Informatika · Web Developer · Visual Storyteller
             </p>
 
-            <!-- Paragraf Hero yang Disempurnakan -->
             <p class="lead">
-              Pengembang web & kreator visual yang berfokus menciptakan
-              pengalaman digital responsif, cepat, dan berorientasi pada hasil
-              nyata untuk bisnis maupun proyek Anda.
+              Saya membantu brand, organisasi, dan proyek membangun situs dan
+              komponen digital yang mudah dipahami, rapi secara visual, dan siap
+              dipakai oleh orang sungguhan.
             </p>
 
-            <!-- CTA Group & Sosial Media -->
+            <div class="hero-pills" aria-label="Bidang utama">
+              <span>Website</span>
+              <span>Branding</span>
+              <span>Visual</span>
+            </div>
+
             <div class="btns">
-              <a class="btn primary" href="#projects">Lihat Proyek ↗</a>
+              <a class="btn primary" href="#projects">Lihat karya</a>
               <a class="btn ghost btn-secondary" href="#contact"
-                >Mari Terhubung</a
+                >Mari berdiskusi</a
               >
             </div>
 
@@ -273,23 +252,11 @@
               >
             </div>
 
-            <!-- Bukti Sosial Above the Fold -->
-            <div class="social-proof-above-fold">
-              <div class="proof-item">
-                <span class="proof-number">15+</span>
-                <span class="proof-label">Proyek Selesai</span>
-              </div>
-              <div class="proof-divider"></div>
-              <div class="proof-item">
-                <span class="proof-number">98%</span>
-                <span class="proof-label">Kepuasan Klien</span>
-              </div>
-              <div class="proof-divider"></div>
-              <div class="proof-item">
-                <span class="proof-number">3+</span>
-                <span class="proof-label">Tahun Pengalaman</span>
-              </div>
-            </div>
+            <ul class="mini-meta" aria-label="Bidang yang dikerjakan">
+              <li>Web</li>
+              <li>UI</li>
+              <li>Visual</li>
+            </ul>
           </div>
 
           <div class="photo">
@@ -301,11 +268,7 @@
               loading="eager"
               decoding="async"
             />
-            <span class="chip c3"
-              ><span class="dot"></span>Available for work</span
-            >
-            <span class="chip c1">&lt;/&gt; Clean Code</span>
-            <span class="chip c2">✦ UI / UX</span>
+            <span class="chip c1">Open for project</span>
             <div class="cap">
               Rizal Khaerul Anam<small>Mahasiswa Informatika</small>
             </div>
@@ -317,43 +280,78 @@
         <div class="wrap about">
           <div>
             <p class="eyebrow">TENTANG SAYA</p>
-            <h2>Lebih dari sekadar <em>kode.</em></h2>
+            <h2>Memadukan <em>teknologi</em> dan <em>komunikasi visual.</em></h2>
             <p>
-              Saya Rizal Khaerul Anam, mahasiswa S1 Informatika dengan
-              ketertarikan pada pengembangan web, teknologi modern, desain
-              grafis, video editing, fotografi, dan videografi.
+              Saya adalah Rizal Khaerul Anam, mahasiswa Informatika yang tertarik
+              pada pengembangan web, desain visual, dan media digital. Saya
+              melihat teknologi bukan sekadar alat, tetapi cara untuk membuat
+              informasi lebih jelas, lebih hidup, dan lebih berguna.
             </p>
             <p>
-              Bagi saya, teknologi adalah alat untuk menciptakan sesuatu yang
-              berguna. Saya senang mempelajari hal baru, bekerja secara
-              kolaboratif, dan mengubah ide menjadi produk digital yang mudah
-              digunakan.
+              Saya suka mengeksplorasi ide, merancang pengalaman yang rapi, dan
+              mengubah kebutuhan menjadi produk yang dapat dipahami orang.
+              Proses kerja saya berfokus pada struktur, kejelasan, dan manfaat
+              yang terasa nyata bagi pengguna.
             </p>
             <div class="traits">
-              <div class="trait"><b>01</b>Problem Solver</div>
-              <div class="trait"><b>02</b>Continuous Learner</div>
-              <div class="trait"><b>03</b>Team Player</div>
+              <div class="trait"><b>01</b>Problem solving</div>
+              <div class="trait"><b>02</b>Continuous learning</div>
+              <div class="trait"><b>03</b>Creative collaboration</div>
             </div>
           </div>
           <blockquote>
             <p>
-              Teknologi bukan hanya tentang kode, tapi tentang bagaimana kita
-              membuat hidup orang lain menjadi lebih mudah.
+              Saya percaya desain yang baik bukan hanya terlihat bagus, tetapi
+              membantu orang memahami, merasa yakin, dan bergerak lebih mudah.
             </p>
             <cite>Rizal Khaerul Anam</cite>
           </blockquote>
         </div>
       </section>
 
+      <section id="process" class="reveal">
+        <div class="wrap">
+          <p class="eyebrow">HOW I WORK</p>
+          <h2>Proses yang membuat hasil jadi <em>jelas dan efektif.</em></h2>
+          <div class="process-grid">
+            <article class="process-card">
+              <span>01</span>
+              <h3>Dengar</h3>
+              <p>
+                Saya mulai dengan memahami kebutuhan, audiens, dan tujuan dari
+                proyek agar keputusan desain dan struktur tidak melenceng.
+              </p>
+            </article>
+            <article class="process-card">
+              <span>02</span>
+              <h3>Rancang</h3>
+              <p>
+                Setelah konteks jelas, saya menyusun alur, hierarki, dan visual
+                yang membuat pengalaman terasa mudah dipahami dan konsisten.
+              </p>
+            </article>
+            <article class="process-card">
+              <span>03</span>
+              <h3>Bangun</h3>
+              <p>
+                Saya mengubah ide menjadi produk yang siap digunakan, rapi, dan
+                siap diperbaiki berdasarkan umpan balik yang nyata.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section id="projects" class="reveal">
         <div class="wrap">
           <p class="eyebrow">SELECTED WORK</p>
-          <h2>Proyek yang pernah <em>saya bangun.</em></h2>
+          <h2>Beberapa karya yang <em>mewakili proses saya.</em></h2>
           <p class="sub">
-            Eksplorasi proyek, teknologi, dan pendekatan yang saya gunakan.
+            Setiap proyek saya buat untuk menjawab kebutuhan tertentu, bukan
+            sekadar menambah jumlah tugas yang terlihat seragam.
           </p>
           <div class="grid">
-            <article class="card">
+            <article class="card featured-card">
               <div class="thumb">
                 <img
                   src="assets/Project/01-480.webp"
@@ -371,10 +369,11 @@
                 /><span>01 · WEBSITE</span>
               </div>
               <div class="body">
+                <span class="card-tag">Featured project</span>
                 <h3>Website IMM Buya Hamka</h3>
                 <p>
-                  Website untuk memperkenalkan IMM Buya Hamka, organisasi dakwah
-                  yang berfokus pada pendidikan dan pengembangan karakter.
+                  Website organisasi yang berfungsi sebagai ruang informasi,
+                  media publikasi, dan representasi identitas organisasi.
                 </p>
                 <ul class="tags">
                   <li>HTML</li>
@@ -410,8 +409,8 @@
               <div class="body">
                 <h3>Website Portofolio</h3>
                 <p>
-                  Website personal untuk membangun identitas profesional dan
-                  menampilkan karya secara terstruktur.
+                  Portofolio personal untuk menampilkan identitas profesional dan
+                  karya secara terstruktur dengan tampilan yang rapi.
                 </p>
                 <ul class="tags">
                   <li>HTML</li>
@@ -447,8 +446,8 @@
               <div class="body">
                 <h3>Game Quiz Berbasis Scratch</h3>
                 <p>
-                  Game quiz interaktif dengan materi bahasa Arab dasar,
-                  dikembangkan menggunakan Scratch.
+                  Proyek edukasi yang menggabungkan interaksi sederhana dengan
+                  materi belajar bahasa Arab dasar.
                 </p>
                 <ul class="tags">
                   <li>Kode Blok</li>
@@ -483,8 +482,8 @@
               <div class="body">
                 <h3>Desain Canva</h3>
                 <p>
-                  Desain berbagai kebutuhan visual, termasuk poster, infografis,
-                  dan desain sosial media.
+                  Karya visual untuk poster, infografis, dan kebutuhan konten
+                  media sosial dengan pendekatan yang lebih komunikatif.
                 </p>
                 <ul class="tags">
                   <li>Canva</li>
@@ -508,13 +507,13 @@
                   loading="lazy"
                   decoding="async"
                   alt="Pratinjau proyek video editing"
-                /><span>05 · VIDEO EDITING</span>
+                /><span>05 · VIDEO</span>
               </div>
               <div class="body">
                 <h3>Video Editing</h3>
                 <p>
-                  Editing video untuk promosi, tutorial, dan konten sosial
-                  media.
+                  Pekerjaan editing video untuk promosi, edukasi, dan kebutuhan
+                  konten media sosial yang lebih menarik secara visual.
                 </p>
                 <ul class="tags">
                   <li>CapCut</li>
@@ -538,13 +537,13 @@
                   loading="lazy"
                   decoding="async"
                   alt="Pratinjau halaman portofolio fotografi"
-                /><span>06 · FOTOGRAFER</span>
+                /><span>06 · PHOTO</span>
               </div>
               <div class="body">
-                <h3>Fotografer</h3>
+                <h3>Fotografi</h3>
                 <p>
-                  Foto editing untuk retouching, manipulasi, dan optimasi
-                  gambar.
+                  Karya visual yang mencakup retouching, komposisi, dan editing
+                  gambar untuk kebutuhan personal maupun branding.
                 </p>
                 <ul class="tags">
                   <li>Photoshop</li>
@@ -559,65 +558,22 @@
 
       <section id="skills" class="reveal">
         <div class="wrap">
-          <p class="eyebrow">TECH STACK</p>
-          <h2>Tools untuk <em>mewujudkan ide.</em></h2>
+          <p class="eyebrow">FOCUS & TOOLS</p>
+          <h2>Alat yang saya pakai untuk <em>mewujudkan ide.</em></h2>
           <p class="sub">
-            Teknologi yang saya gunakan untuk membangun interface, aplikasi web,
-            hingga konten visual.
+            Saya bekerja di bidang web, visual, dan konten, dengan pendekatan
+            yang berfokus pada pengalaman pengguna dan maksud dari setiap karya.
           </p>
-          <div class="marquee" aria-hidden="true">
-            <div class="track">
-              <span>HTML</span><span>CSS</span><span>JavaScript</span
-              ><span>Canva</span><span>CapCut</span><span>Desain Grafis</span
-              ><span>Fotografi</span><span>Videografi</span><span>HTML</span
-              ><span>CSS</span><span>JavaScript</span><span>Canva</span
-              ><span>CapCut</span><span>Desain Grafis</span
-              ><span>Fotografi</span><span>Videografi</span>
-            </div>
-          </div>
-          <div class="bars">
-            <div class="bar">
-              <div class="row">
-                <span>HTML / CSS<small>Structure & Visual Design</small></span
-                ><b>65%</b>
-              </div>
-              <div class="meter"><i class="skill-level-65"></i></div>
-            </div>
-            <div class="bar">
-              <div class="row">
-                <span>JavaScript<small>Interactive Web Experience</small></span
-                ><b>75%</b>
-              </div>
-              <div class="meter"><i class="skill-level-75"></i></div>
-            </div>
-            <div class="bar">
-              <div class="row">
-                <span>Desain Grafis<small>Modern Visual Design</small></span
-                ><b>84%</b>
-              </div>
-              <div class="meter"><i class="skill-level-84"></i></div>
-            </div>
-            <div class="bar">
-              <div class="row">
-                <span>Video Editing<small>Video Animation</small></span
-                ><b>70%</b>
-              </div>
-              <div class="meter"><i class="skill-level-70"></i></div>
-            </div>
-            <div class="bar">
-              <div class="row">
-                <span>Fotografi<small>Photography & Image Editing</small></span
-                ><b>86%</b>
-              </div>
-              <div class="meter"><i class="skill-level-86"></i></div>
-            </div>
-            <div class="bar">
-              <div class="row">
-                <span>Videografi<small>Videography</small></span
-                ><b>80%</b>
-              </div>
-              <div class="meter"><i class="skill-level-80"></i></div>
-            </div>
+
+          <div class="tool-grid" aria-label="Daftar keterampilan utama">
+            <div class="tool-item"><span>HTML</span></div>
+            <div class="tool-item"><span>CSS</span></div>
+            <div class="tool-item"><span>JavaScript</span></div>
+            <div class="tool-item"><span>Desain Grafis</span></div>
+            <div class="tool-item"><span>Canva</span></div>
+            <div class="tool-item"><span>CapCut</span></div>
+            <div class="tool-item"><span>Fotografi</span></div>
+            <div class="tool-item"><span>Videografi</span></div>
           </div>
         </div>
       </section>
@@ -625,12 +581,16 @@
       <section id="journey" class="reveal">
         <div class="wrap">
           <p class="eyebrow">MY JOURNEY</p>
-          <h2>Belajar, bertumbuh, <em>berkarya.</em></h2>
+          <h2>Belajar, berkembang, dan <em>membuat hal yang berguna.</em></h2>
           <div class="jr journey-row">
             <div class="tl">
-              <small>2025 sampai sekarang</small>
+              <small>2025 — sekarang</small>
               <h3>S1 Informatika</h3>
-              <p>Universitas Islam Negeri K.H. Abdurrahman Wahid</p>
+              <p>
+                Universitas Islam Negeri K.H. Abdurrahman Wahid, dengan fokus
+                pada pemecahan masalah, pengembangan digital, dan komunikasi
+                visual.
+              </p>
             </div>
             <div class="certs-col">
               <div class="cert">
@@ -673,11 +633,19 @@
         <div class="wrap contact">
           <div>
             <p class="eyebrow">LET'S CONNECT</p>
-            <h2>Punya ide? Mari buat sesuatu yang <em>berarti.</em></h2>
+            <h2>Punya ide, proyek, atau kebutuhan digital? <em>Yuk mulai.</em></h2>
             <p class="sub contact-copy">
-              Terbuka untuk peluang kerja, freelance, kolaborasi proyek, maupun
-              diskusi seputar teknologi.
+              Saya terbuka untuk kolaborasi, proyek freelance, pengembangan
+              website, dan kebutuhan visual yang butuh pendekatan yang jelas dan
+              berfungsi dengan baik.
             </p>
+
+            <div class="contact-meta" aria-label="Bidang yang dikerjakan">
+              <span>Web</span>
+              <span>Visual</span>
+              <span>Kolaborasi</span>
+            </div>
+
             <a
               class="mail"
               href="mailto:rizal.khaerul.anam25028@mhs.uingusdur.ac.id"
@@ -699,7 +667,7 @@
             /></label>
             <label>Pesan<textarea name="m" rows="4" required></textarea></label>
             <button type="submit">Kirim Pesan ↗</button>
-            <p class="note">Form ini akan membuka aplikasi email Anda.</p>
+            <p class="note">Biasanya membalas dalam 1–2 hari kerja.</p>
           </form>
         </div>
       </section>
@@ -707,10 +675,14 @@
 
     <footer>
       <div class="wrap">
-        <span><b>Rizal Khaerul Anam</b> · Mahasiswa Informatika</span
-        ><span
-          >© 2026 Rizal Khaerul Anam · <a href="#home">Back to top ↑</a></span
-        >
+        <div class="footer-brand">
+          <strong>Rizal Khaerul Anam</strong>
+          <span>Mahasiswa Informatika</span>
+        </div>
+        <div class="footer-meta">
+          <span>Available for selected work</span>
+          <a href="#home">Back to top ↑</a>
+        </div>
       </div>
     </footer>
 
@@ -745,8 +717,7 @@
       </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/auth-config.js"></script>
+    <script src="js/access-store.js"></script>
     <script src="js/main.js" defer></script>
     <script src="js/motion.js" defer></script>
   </body>

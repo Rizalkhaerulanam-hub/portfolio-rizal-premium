@@ -1,4 +1,4 @@
-/* Portfolio Rizal — tema, navigasi responsif, formulir kontak, dan gerbang masuk Google. */
+/* Portfolio Rizal — tema, navigasi responsif, dan formulir kontak. */
 (() => {
   "use strict";
   const root = document.documentElement;
@@ -183,81 +183,81 @@
   }
 
   /* ==========================================================
-     ENTRY AUTH GATE (GOOGLE LOGIN) & ROLE NAVIGATION GUARD
+     ENTRY ACCESS GATE & ROLE-BASED ADMIN NAVIGATION
      ========================================================== */
-  const auth = window.PortfolioAuth;
+  const store = window.PortfolioAccess;
   const entryGate = document.getElementById("entryAuthGate");
-  const googleEntryBtn = document.getElementById("googleEntryLoginBtn");
+  const entryForm = document.getElementById("entryAccessForm");
+  const entryEmailInput = document.getElementById("entryAccessEmail");
+  const entryNameInput = document.getElementById("entryAccessName");
   const entryStatus = document.getElementById("entryAuthStatus");
   const adminNavBtn = document.getElementById("headerAdminBtn");
   const userSessionPill = document.getElementById("headerUserPill");
   const userLogoutBtn = document.getElementById("headerLogoutBtn");
 
-  if (auth?.isSupabaseConfigured?.() && entryGate) {
-    if (googleEntryBtn) {
-      googleEntryBtn.addEventListener("click", async () => {
-        googleEntryBtn.disabled = true;
-        if (entryStatus) {
-          entryStatus.textContent = "Mengalihkan ke akun Google...";
+  if (store && entryGate) {
+    if (entryForm) {
+      entryForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const emailVal = (entryEmailInput?.value || "").trim().toLowerCase();
+        const nameVal = (entryNameInput?.value || "").trim();
+        if (!emailVal) {
+          if (entryStatus) entryStatus.textContent = "Masukkan alamat email Anda.";
+          return;
         }
-        try {
-          await auth.signInWithGoogle(window.location.pathname || "/");
-        } catch (err) {
-          googleEntryBtn.disabled = false;
-          if (entryStatus) {
-            entryStatus.textContent =
-              err.message || "Gagal menghubungkan Google.";
-          }
-        }
+        store.setSession(emailVal, nameVal);
+        if (entryStatus) entryStatus.textContent = "Memverifikasi akses...";
+        await syncEntrySession();
       });
     }
 
     if (userLogoutBtn) {
-      userLogoutBtn.addEventListener("click", async () => {
-        await auth.sb.auth.signOut();
+      userLogoutBtn.addEventListener("click", () => {
+        store.clearSession();
         window.location.reload();
       });
     }
 
     const syncEntrySession = async () => {
-      const { user, profile } = await auth.fetchCurrentUserAndProfile();
+      try {
+        const { user, profile } = await store.getCurrentUserAndProfile();
 
-      if (!user) {
-        entryGate.hidden = false;
-        document.body.classList.add("auth-locked");
-        if (adminNavBtn) adminNavBtn.style.display = "none";
-        if (userSessionPill) userSessionPill.style.display = "none";
-        if (userLogoutBtn) userLogoutBtn.style.display = "none";
-        return;
-      }
+        if (!user) {
+          entryGate.hidden = false;
+          document.body.classList.add("auth-locked");
+          if (adminNavBtn) adminNavBtn.style.display = "none";
+          if (userSessionPill) userSessionPill.style.display = "none";
+          if (userLogoutBtn) userLogoutBtn.style.display = "none";
+          return;
+        }
 
-      entryGate.hidden = true;
-      document.body.classList.remove("auth-locked");
+        entryGate.hidden = true;
+        document.body.classList.remove("auth-locked");
 
-      const isAdmin = Boolean(profile?.is_admin);
-      const displayName =
-        profile?.full_name ||
-        user.user_metadata?.full_name ||
-        user.email?.split("@")[0] ||
-        "Pengguna";
+        const isAdmin = Boolean(profile?.is_admin);
+        const displayName = profile?.full_name || user.email || "Pengunjung";
 
-      if (adminNavBtn) {
-        adminNavBtn.style.display = isAdmin ? "inline-flex" : "none";
-      }
-      if (userSessionPill) {
-        userSessionPill.textContent = isAdmin
-          ? `${displayName} · Admin`
-          : displayName;
-        userSessionPill.style.display = "inline-flex";
-      }
-      if (userLogoutBtn) {
-        userLogoutBtn.style.display = "inline-flex";
+        if (adminNavBtn) {
+          adminNavBtn.style.display = isAdmin ? "inline-flex" : "none";
+        }
+        if (userSessionPill) {
+          userSessionPill.textContent = isAdmin
+            ? `${displayName} · Admin`
+            : displayName;
+          userSessionPill.style.display = "inline-flex";
+        }
+        if (userLogoutBtn) {
+          userLogoutBtn.style.display = "inline-flex";
+        }
+      } catch (err) {
+        if (entryStatus) {
+          entryStatus.textContent =
+            "Gagal memuat data akses: " + (err.message || "Periksa data/access.json");
+        }
       }
     };
 
     syncEntrySession();
-    auth.sb.auth.onAuthStateChange(() => {
-      syncEntrySession();
-    });
   }
+
 })();

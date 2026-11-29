@@ -1,6 +1,7 @@
--- SUPABASE SCHEMA — PROJECT FOTOGRAFER & AUTH PORTAL
+-- SUPABASE SCHEMA — PROJECT FOTOGRAFER
 -- Jalankan seluruh file ini di Supabase SQL Editor.
 
+-- 1. Buat tipe ENUM (aman jika sudah ada)
 DO $$ BEGIN
     CREATE TYPE public.access_role AS ENUM ('NONE','FEMALE','MALE','PUBLIC');
 EXCEPTION
@@ -19,6 +20,7 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
+-- 2. Buat tabel profiles, requests, dan photos
 CREATE TABLE IF NOT EXISTS public.profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name text,
@@ -48,10 +50,12 @@ CREATE TABLE IF NOT EXISTS public.photos (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 3. Aktifkan Row Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.access_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.photos ENABLE ROW LEVEL SECURITY;
 
+-- 4. Helper Function: cek status admin
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean
 LANGUAGE sql
@@ -62,7 +66,8 @@ AS $$
   SELECT EXISTS(SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.is_admin = true);
 $$;
 
--- Policies: Profiles
+-- 5. Kebijakan Keamanan (RLS Policies)
+-- 5a. Profiles
 DROP POLICY IF EXISTS "users read own profile" ON public.profiles;
 CREATE POLICY "users read own profile" ON public.profiles
 FOR SELECT TO authenticated USING (id = auth.uid() OR public.is_admin());
@@ -76,29 +81,7 @@ DROP POLICY IF EXISTS "admins manage profiles" ON public.profiles;
 CREATE POLICY "admins manage profiles" ON public.profiles
 FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Trigger pengunci kolom sensitif dari perubahan user non-admin
-CREATE OR REPLACE FUNCTION public.protect_profile_columns()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF NOT public.is_admin() THEN
-    NEW.is_admin := OLD.is_admin;
-    NEW.status := OLD.status;
-    NEW.access_role := OLD.access_role;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_protect_profile_columns ON public.profiles;
-CREATE TRIGGER trg_protect_profile_columns
-BEFORE UPDATE ON public.profiles
-FOR EACH ROW EXECUTE PROCEDURE public.protect_profile_columns();
-
--- Policies: Access Requests
+-- 5b. Access Requests
 DROP POLICY IF EXISTS "users create own access request" ON public.access_requests;
 CREATE POLICY "users create own access request" ON public.access_requests
 FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
@@ -111,7 +94,7 @@ DROP POLICY IF EXISTS "admins manage requests" ON public.access_requests;
 CREATE POLICY "admins manage requests" ON public.access_requests
 FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Policies: Photos
+-- 5c. Photos
 DROP POLICY IF EXISTS "approved users read allowed photos" ON public.photos;
 CREATE POLICY "approved users read allowed photos" ON public.photos
 FOR SELECT TO authenticated
@@ -137,18 +120,14 @@ CREATE POLICY "admins manage photos" ON public.photos
 FOR ALL TO authenticated
 USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Trigger otomatis buat profil saat user baru mendaftar (termasuk Google OAuth)
+-- 6. Trigger Otomatis saat user baru registrasi
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.profiles(id, full_name)
-  VALUES (
-    new.id,
-    COALESCE(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', '')
-  )
+  INSERT INTO public.profiles(id) VALUES (new.id)
   ON CONFLICT (id) DO NOTHING;
   RETURN new;
 END;
@@ -159,7 +138,7 @@ CREATE TRIGGER on_auth_user_created
 AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
 
--- Set admin utama
+-- 7. LANGSUNG SET workingpribadi@gmail.com SEBAGAI ADMIN
 INSERT INTO public.profiles (id, is_admin, status, access_role)
 SELECT id, true, 'APPROVED', 'PUBLIC'
 FROM auth.users

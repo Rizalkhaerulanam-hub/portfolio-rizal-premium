@@ -1,0 +1,12 @@
+{
+  "admins": [
+    "workingpribadi@gmail.com"
+  ],
+  "users": {
+    "contoh.user@gmail.com": {
+      "name": "Pengguna Contoh",
+      "role": "MALE",
+      "status": "APPROVED"
+    }
+  }
+}

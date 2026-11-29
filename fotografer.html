@@ -178,6 +178,42 @@
         letter-spacing: -0.04em;
       }
 
+      .detail-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin: 12px 0 22px;
+      }
+
+      .summary-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+
+      .summary-item span {
+        display: inline-flex;
+        width: 32px;
+        height: 32px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: rgba(168, 122, 47, 0.12);
+        color: var(--accent);
+        font: 600 0.82rem var(--serif);
+      }
+
+      .summary-item p {
+        margin: 0;
+        color: var(--ink);
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+
       .eyebrow {
         display: inline-block;
         font-size: 0.74rem;
@@ -499,11 +535,27 @@
       <section class="access-hero">
         <div class="access-card reveal">
           <span class="eyebrow">Project 06 · Photography</span>
-          <h1>Fotografer</h1>
+          <h1>Fotografi yang <em>menceritakan sesuatu.</em></h1>
           <p class="muted">
-            Koleksi hasil potretan Rizal Khaerul Anam. Sebagian koleksi
-            membutuhkan persetujuan akses sebelum dapat dilihat.
+            Koleksi hasil potretan Rizal Khaerul Anam dengan pendekatan visual
+            yang memperhatikan komposisi, pencahayaan, dan mood agar setiap
+            gambar terasa lebih hidup dan bermakna.
           </p>
+
+          <div class="detail-summary" aria-label="Ringkasan fokus fotografi">
+            <div class="summary-item">
+              <span>01</span>
+              <p>Komposisi</p>
+            </div>
+            <div class="summary-item">
+              <span>02</span>
+              <p>Pencahayaan</p>
+            </div>
+            <div class="summary-item">
+              <span>03</span>
+              <p>Mood</p>
+            </div>
+          </div>
 
           <div id="loggedOut">
             <div class="panel">
@@ -622,7 +674,7 @@
                     <input type="radio" name="role" value="PUBLIC" />
                     <span class="role-icon">🌐</span>
                     <strong>Umum</strong>
-                    <small class="muted">Hanya koleksi UMUM</small>
+                    <small class="muted">Akses lengkap UMUM + PUTRA + PUTRI</small>
                   </label>
                 </div>
 
@@ -703,7 +755,6 @@
       </section>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
       (() => {
         const revealItems = document.querySelectorAll(".reveal");
@@ -762,6 +813,7 @@
         requestAnimationFrame(animateCursor);
       }
     </script>
+    <script src="js/access-store.js"></script>
     <script src="js/photographer.js"></script>
     <script src="js/motion.js" defer></script>
   </body>

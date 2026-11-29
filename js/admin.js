@@ -1,12 +1,10 @@
 /* ==========================================================
-   admin.js — Dashboard Admin Studio Fotografi
-   Terintegrasi dengan PortfolioAuth (Google OAuth + RBAC)
+   admin.js — Panel Admin Berbasis data/access.json & Google Drive
    ========================================================== */
 (() => {
   "use strict";
 
-  const auth = window.PortfolioAuth;
-  const sb = auth?.sb;
+  const store = window.PortfolioAccess;
   const $ = (id) => document.getElementById(id);
 
   const ROLE_LABEL = {
@@ -16,11 +14,8 @@
     NONE: "Belum Memiliki Izin",
   };
 
-  let currentFilter = "PENDING";
-  let currentAdminUserId = null;
-  let allRequestsCache = [];
-  let allUsersCache = [];
-  let allPhotosCache = [];
+  let currentAdminEmail = null;
+  let currentData = { admins: [], users: {} };
 
   function showToast(message, kind = "ok") {
     const toast = $("adminToast");
@@ -42,36 +37,14 @@
       /[&<>"']/g,
       (c) =>
         ({
-          "&": "&",
-          "<": "<",
-          ">": ">",
-          '"': """,
-          "'": "'",
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#039;",
         })[c],
     );
   }
-
-  function openWhatsAppMessage(phoneNumber, message) {
-    const cleaned = String(phoneNumber || "").replace(/\D/g, "");
-    if (!cleaned) return;
-    const finalUrl = `https://wa.me/${cleaned}?text=${encodeURIComponent(message)}`;
-    window.open(finalUrl, "_blank", "noopener,noreferrer");
-  }
-
-  function configured() {
-    return Boolean(auth?.isSupabaseConfigured?.());
-  }
-
-  document.querySelectorAll(".password-toggle").forEach((button) => {
-    button.type = "button";
-    button.addEventListener("click", () => {
-      const input = document.getElementById(button.dataset.target);
-      if (!input) return;
-      const isVisible = input.type === "text";
-      input.type = isVisible ? "password" : "text";
-      button.textContent = isVisible ? "Lihat" : "Tutup";
-    });
-  });
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -88,374 +61,62 @@
     });
   });
 
-  async function checkCurrentSession() {
-    if (!configured()) return;
-
-    const { user, profile, profileError } =
-      await auth.fetchCurrentUserAndProfile();
-
-    if (!user) {
-      currentAdminUserId = null;
-      $("loginPanel").style.display = "block";
-      $("nonAdminNotice").style.display = "none";
-      $("dashboardPanel").style.display = "none";
-      $("logoutBtn").style.display = "none";
-      return;
+  function syncJsonPreview() {
+    const pre = $("jsonOutputPreview");
+    if (pre) {
+      pre.textContent = JSON.stringify(currentData, null, 2);
     }
-
-    if (profileError || !profile?.is_admin) {
-      currentAdminUserId = null;
-      $("loginPanel").style.display = "none";
-      $("nonAdminNotice").style.display = "block";
-      $("loggedUserEmail").textContent = user.email || user.id;
-      $("dashboardPanel").style.display = "none";
-      $("logoutBtn").style.display = "inline-flex";
-      return;
+    const usersCount = Object.keys(currentData.users || {}).length;
+    if ($("statUsers")) $("statUsers").textContent = String(usersCount);
+    if ($("statAdmins")) {
+      $("statAdmins").textContent = String((currentData.admins || []).length);
     }
-
-    currentAdminUserId = user.id;
-    $("loginPanel").style.display = "none";
-    $("nonAdminNotice").style.display = "none";
-    $("dashboardPanel").style.display = "block";
-    $("logoutBtn").style.display = "inline-flex";
-    $("adminBadgeEmail").textContent = user.email || "Admin";
-
-    await refreshAllData();
   }
 
-  $("googleAdminLoginBtn")?.addEventListener("click", async () => {
-    const feedback = $("loginFeedback");
-    try {
-      if (feedback) {
-        feedback.textContent = "Mengalihkan ke login Google...";
-        feedback.className = "status show";
-        feedback.style.display = "block";
-      }
-      await auth.signInWithGoogle("/admin.html");
-    } catch (err) {
-      if (feedback) {
-        feedback.textContent = "Gagal login Google: " + err.message;
-        feedback.className = "status show err";
-        feedback.style.display = "block";
-      }
-    }
-  });
-
-  $("adminLoginForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!configured()) {
-      return showToast("Konfigurasi Supabase belum terpasang.", "err");
-    }
-
-    const email = $("loginEmail").value.trim();
-    const password = $("loginPassword").value;
-    const submitBtn = $("submitLoginBtn");
-    const feedback = $("loginFeedback");
-
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Memverifikasi...";
-    feedback.style.display = "none";
-
-    try {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) {
-        feedback.textContent = "Gagal masuk: " + error.message;
-        feedback.className = "status show err";
-        feedback.style.display = "block";
-        return;
-      }
-
-      showToast("Berhasil masuk.", "ok");
-      await checkCurrentSession();
-    } catch (err) {
-      feedback.textContent = "Error: " + err.message;
-      feedback.className = "status show err";
-      feedback.style.display = "block";
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Masuk dengan Email";
-    }
-  });
-
-  $("switchAccountBtn")?.addEventListener("click", async () => {
-    if (sb) await sb.auth.signOut();
-    location.reload();
-  });
-
-  $("logoutBtn")?.addEventListener("click", async () => {
-    if (sb) await sb.auth.signOut();
-    showToast("Anda telah keluar.", "ok");
-    setTimeout(() => {
-      window.location.href = "index.html";
-    }, 500);
-  });
-
-  async function refreshAllData() {
-    await Promise.all([loadRequests(), loadUsers(), loadPhotos()]);
-    updateMetrics();
-  }
-
-  function updateMetrics() {
-    const pendingCount = allRequestsCache.filter(
-      (r) => r.status === "PENDING",
-    ).length;
-    $("statPending").textContent = pendingCount;
-    $("requestsCountBadge").textContent = pendingCount;
-    $("statUsers").textContent = allUsersCache.length;
-    $("statPhotos").textContent = allPhotosCache.length;
-  }
-
-  async function loadRequests() {
-    const container = $("requestsListContainer");
-    container.innerHTML = '<p class="muted">Memuat data permintaan...</p>';
-
-    const { data, error } = await sb
-      .from("access_requests")
-      .select(
-        "id,user_id,applicant_name,requested_role,wa_number,status,created_at,reviewed_at",
-      )
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      container.innerHTML = `<p class="status show err">Gagal memuat: ${escapeHtml(error.message)}</p>`;
-      return;
-    }
-
-    allRequestsCache = data || [];
-    renderRequests();
-  }
-
-  function renderRequests() {
-    const container = $("requestsListContainer");
-    const searchQuery = ($("searchRequests")?.value || "").toLowerCase().trim();
-
-    let filtered = allRequestsCache;
-    if (currentFilter !== "ALL") {
-      filtered = filtered.filter((r) => r.status === currentFilter);
-    }
-    if (searchQuery) {
-      filtered = filtered.filter(
-        (r) =>
-          (r.applicant_name || "").toLowerCase().includes(searchQuery) ||
-          (r.wa_number || "").includes(searchQuery),
-      );
-    }
-
-    if (!filtered.length) {
-      container.innerHTML = `
-        <div style="text-align: center; padding: 36px 20px;" class="muted">
-          <p style="font-size: 1rem; margin: 0 0 6px;">Tidak ada permintaan (${escapeHtml(currentFilter.toLowerCase())}).</p>
-          <small>Coba ganti filter atau segarkan data.</small>
-        </div>`;
-      return;
-    }
-
-    container.innerHTML = filtered
-      .map((r) => {
-        const isPending = r.status === "PENDING";
-        const badgeClass =
-          r.status === "APPROVED"
-            ? "badge-approved"
-            : r.status === "REJECTED"
-              ? "badge-rejected"
-              : "badge-pending";
-
-        return `
-        <article class="request-item">
-          <div class="request-details">
-            <strong>
-              ${escapeHtml(r.applicant_name || "Tanpa Nama")}
-              <span class="badge ${badgeClass}">${escapeHtml(r.status)}</span>
-            </strong>
-            <div class="request-meta">
-              <span>Kategori Diminta: <b>${escapeHtml(ROLE_LABEL[r.requested_role] || r.requested_role)}</b></span>
-              <span>Diajukan: ${new Date(r.created_at).toLocaleDateString("id-ID", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}</span>
-              <span>
-                WA: <a href="https://wa.me/${String(r.wa_number).replace(/\D/g, "")}" target="_blank" rel="noopener noreferrer">
-                  ${escapeHtml(r.wa_number || "-")}
-                </a>
-              </span>
-            </div>
-          </div>
-
-          <div class="request-actions">
-            ${
-              isPending
-                ? `
-                <select class="role-select" id="roleSelect_${r.id}">
-                  <option value="${escapeHtml(r.requested_role)}" selected>Setujui: ${escapeHtml(ROLE_LABEL[r.requested_role] || r.requested_role)}</option>
-                  <option value="PUBLIC">Ubah ke: Umum (Semua)</option>
-                  <option value="MALE">Ubah ke: Laki-laki + Umum</option>
-                  <option value="FEMALE">Ubah ke: Perempuan + Umum</option>
-                </select>
-                <button class="btn btn-primary" style="padding: 8px 14px; font-size: 0.84rem;" onclick="handleDecide('${r.id}', '${r.user_id}', 'APPROVED')">
-                  Terima
-                </button>
-                <button class="btn btn-secondary" style="padding: 8px 14px; font-size: 0.84rem;" onclick="handleDecide('${r.id}', '${r.user_id}', 'REJECTED')">
-                  Tolak
-                </button>
-              `
-                : `
-                <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="deleteRequest('${r.id}')">
-                  Hapus Riwayat
-                </button>
-              `
-            }
-          </div>
-        </article>`;
-      })
-      .join("");
-  }
-
-  document.querySelectorAll(".filter-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      document
-        .querySelectorAll(".filter-chip")
-        .forEach((c) => c.classList.remove("active"));
-      chip.classList.add("active");
-      currentFilter = chip.dataset.filter;
-      renderRequests();
-    });
-  });
-
-  $("searchRequests")?.addEventListener("input", renderRequests);
-  $("refreshRequestsBtn")?.addEventListener("click", loadRequests);
-
-  window.handleDecide = async function (requestId, userId, decision) {
-    const req = allRequestsCache.find((r) => String(r.id) === String(requestId));
-    if (!req) return;
-
-    const selectEl = $(`roleSelect_${requestId}`);
-    const approvedRole = selectEl?.value || req.requested_role || "PUBLIC";
-
-    try {
-      const { error: e1 } = await sb
-        .from("access_requests")
-        .update({
-          status: decision,
-          reviewed_at: new Date().toISOString(),
-        })
-        .eq("id", requestId);
-
-      if (e1) throw e1;
-
-      const payload =
-        decision === "APPROVED"
-          ? { status: "APPROVED", access_role: approvedRole }
-          : { status: "REJECTED", access_role: "NONE" };
-
-      const { error: e2 } = await sb
-        .from("profiles")
-        .update(payload)
-        .eq("id", userId);
-
-      if (e2) throw e2;
-
-      showToast(
-        decision === "APPROVED"
-          ? `Permintaan disetujui (${ROLE_LABEL[approvedRole] || approvedRole})`
-          : "Permintaan ditolak.",
-        "ok",
-      );
-
-      if (decision === "APPROVED") {
-        openWhatsAppMessage(
-          req.wa_number,
-          `Halo ${req.applicant_name}! Permintaan akses galeri foto Anda telah disetujui dengan kategori [${ROLE_LABEL[approvedRole] || approvedRole}]. Silakan masuk kembali di web portofolio.`,
-        );
-      } else {
-        openWhatsAppMessage(
-          req.wa_number,
-          `Halo ${req.applicant_name}, mohon maaf permintaan akses galeri foto Anda belum dapat disetujui saat ini. Silakan hubungi admin jika ada pertanyaan.`,
-        );
-      }
-
-      await refreshAllData();
-    } catch (err) {
-      showToast("Gagal memproses: " + err.message, "err");
-    }
-  };
-
-  window.deleteRequest = async function (requestId) {
-    if (!confirm("Hapus catatan riwayat permintaan ini?")) return;
-
-    try {
-      const { error } = await sb
-        .from("access_requests")
-        .delete()
-        .eq("id", requestId);
-      if (error) throw error;
-      showToast("Riwayat permintaan dihapus.", "ok");
-      await loadRequests();
-      updateMetrics();
-    } catch (err) {
-      showToast("Gagal menghapus: " + err.message, "err");
-    }
-  };
-
-  async function loadUsers() {
+  function renderUsersTable() {
     const tbody = $("usersTableBody");
-    tbody.innerHTML =
-      '<tr><td colspan="5" class="muted">Memuat data pengguna...</td></tr>';
+    if (!tbody) return;
 
-    const { data, error } = await sb
-      .from("profiles")
-      .select("id,full_name,access_role,status,is_admin,created_at")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      tbody.innerHTML = `<tr><td colspan="5" class="status show err">${escapeHtml(error.message)}</td></tr>`;
-      return;
-    }
-
-    allUsersCache = data || [];
-    renderUsers();
-  }
-
-  function renderUsers() {
-    const tbody = $("usersTableBody");
-    if (!allUsersCache.length) {
+    const entries = Object.entries(currentData.users || {});
+    if (!entries.length) {
       tbody.innerHTML =
-        '<tr><td colspan="5" class="muted">Belum ada pengguna terdaftar.</td></tr>';
+        '<tr><td colspan="5" class="muted">Belum ada data pengguna di data/access.json.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = allUsersCache
-      .map((u) => {
-        const isMe = u.id === currentAdminUserId;
+    tbody.innerHTML = entries
+      .map(([email, cfg]) => {
+        const cleanEmail = String(email).toLowerCase();
+        const isAdmin = (currentData.admins || []).includes(cleanEmail);
+        const isMe = cleanEmail === currentAdminEmail;
+        const role = String(cfg?.role || "NONE").toUpperCase();
+        const userStatus = String(cfg?.status || "PENDING").toUpperCase();
+
         return `
         <tr>
           <td>
-            <strong>${escapeHtml(u.full_name || "Tanpa Nama")}${isMe ? " (Anda)" : ""}</strong>
-            <small class="muted" style="display: block; font-size: 0.76rem; font-family: monospace;">
-              ${escapeHtml(u.id.substring(0, 18))}...
-            </small>
+            <strong>${escapeHtml(cfg?.name || "Tanpa Nama")}${isMe ? " (Anda)" : ""}</strong>
+            <small class="muted" style="display: block; font-size: 0.78rem;">${escapeHtml(cleanEmail)}</small>
           </td>
           <td>
-            <select class="role-select" onchange="changeUserRole('${u.id}', this.value)">
-              <option value="NONE" ${u.access_role === "NONE" ? "selected" : ""}>NONE</option>
-              <option value="PUBLIC" ${u.access_role === "PUBLIC" ? "selected" : ""}>PUBLIC (Semua)</option>
-              <option value="MALE" ${u.access_role === "MALE" ? "selected" : ""}>MALE (Laki-laki + Umum)</option>
-              <option value="FEMALE" ${u.access_role === "FEMALE" ? "selected" : ""}>FEMALE (Perempuan + Umum)</option>
+            <select class="role-select" onchange="updateJsonUserRole('${escapeHtml(cleanEmail)}', this.value)">
+              <option value="NONE" ${role === "NONE" ? "selected" : ""}>NONE</option>
+              <option value="PUBLIC" ${role === "PUBLIC" ? "selected" : ""}>PUBLIC (Semua)</option>
+              <option value="MALE" ${role === "MALE" ? "selected" : ""}>MALE (Laki-laki + Umum)</option>
+              <option value="FEMALE" ${role === "FEMALE" ? "selected" : ""}>FEMALE (Perempuan + Umum)</option>
             </select>
           </td>
           <td>
-            <select class="role-select" onchange="changeUserStatus('${u.id}', this.value)">
-              <option value="APPROVED" ${u.status === "APPROVED" ? "selected" : ""}>APPROVED</option>
-              <option value="PENDING" ${u.status === "PENDING" ? "selected" : ""}>PENDING</option>
-              <option value="REJECTED" ${u.status === "REJECTED" ? "selected" : ""}>REJECTED</option>
-              <option value="REVOKED" ${u.status === "REVOKED" ? "selected" : ""}>REVOKED</option>
+            <select class="role-select" onchange="updateJsonUserStatus('${escapeHtml(cleanEmail)}', this.value)">
+              <option value="APPROVED" ${userStatus === "APPROVED" ? "selected" : ""}>APPROVED</option>
+              <option value="PENDING" ${userStatus === "PENDING" ? "selected" : ""}>PENDING</option>
+              <option value="REJECTED" ${userStatus === "REJECTED" ? "selected" : ""}>REJECTED</option>
+              <option value="REVOKED" ${userStatus === "REVOKED" ? "selected" : ""}>REVOKED</option>
             </select>
           </td>
           <td>
             ${
-              u.is_admin
+              isAdmin
                 ? '<span class="badge badge-role">Admin</span>'
                 : '<span class="muted" style="font-size: 0.82rem;">Pengguna</span>'
             }
@@ -464,10 +125,10 @@
             <button
               class="btn btn-secondary"
               style="padding: 5px 10px; font-size: 0.78rem;"
-              ${isMe && u.is_admin ? "disabled title='Akun aktif sendiri tidak dapat dicabut'" : ""}
-              onclick="toggleUserAdmin('${u.id}', ${!u.is_admin})"
+              ${isMe && isAdmin ? "disabled title='Akun admin aktif tidak dapat dicabut'" : ""}
+              onclick="toggleJsonAdmin('${escapeHtml(cleanEmail)}', ${!isAdmin})"
             >
-              ${u.is_admin ? "Cabut Admin" : "Jadikan Admin"}
+              ${isAdmin ? "Cabut Admin" : "Jadikan Admin"}
             </button>
           </td>
         </tr>`;
@@ -475,199 +136,198 @@
       .join("");
   }
 
-  $("refreshUsersBtn")?.addEventListener("click", loadUsers);
-
-  window.changeUserRole = async function (userId, newRole) {
-    try {
-      const { error } = await sb
-        .from("profiles")
-        .update({ access_role: newRole })
-        .eq("id", userId);
-      if (error) throw error;
-      showToast(`Role pengguna diperbarui ke ${newRole}`, "ok");
-    } catch (err) {
-      showToast("Gagal update role: " + err.message, "err");
-      await loadUsers();
-    }
+  window.updateJsonUserRole = function (email, newRole) {
+    if (!currentData.users[email]) return;
+    currentData.users[email].role = newRole;
+    syncJsonPreview();
+    showToast(`Role ${email} diubah ke ${newRole} (salin JSON ke data/access.json)`, "ok");
   };
 
-  window.changeUserStatus = async function (userId, newStatus) {
-    try {
-      const { error } = await sb
-        .from("profiles")
-        .update({ status: newStatus })
-        .eq("id", userId);
-      if (error) throw error;
-      showToast(`Status pengguna diperbarui ke ${newStatus}`, "ok");
-    } catch (err) {
-      showToast("Gagal update status: " + err.message, "err");
-      await loadUsers();
-    }
+  window.updateJsonUserStatus = function (email, newStatus) {
+    if (!currentData.users[email]) return;
+    currentData.users[email].status = newStatus;
+    syncJsonPreview();
+    showToast(`Status ${email} diubah ke ${newStatus} (salin JSON ke data/access.json)`, "ok");
   };
 
-  window.toggleUserAdmin = async function (userId, makeAdmin) {
-    if (!makeAdmin && userId === currentAdminUserId) {
-      return showToast(
-        "Hak admin pada akun yang sedang aktif tidak bisa dicabut.",
-        "err",
-      );
+  window.toggleJsonAdmin = function (email, makeAdmin) {
+    if (!makeAdmin && email === currentAdminEmail) {
+      return showToast("Hak admin akun yang sedang aktif tidak bisa dicabut.", "err");
     }
-
-    const confirmMsg = makeAdmin
-      ? "Berikan hak akses Admin penuh ke pengguna ini?"
-      : "Cabut hak akses Admin dari pengguna ini?";
-    if (!confirm(confirmMsg)) return;
-
-    try {
-      const { error } = await sb
-        .from("profiles")
-        .update({ is_admin: makeAdmin })
-        .eq("id", userId);
-      if (error) throw error;
-      showToast(
-        makeAdmin ? "Hak Admin berhasil diberikan." : "Hak Admin dicabut.",
-        "ok",
-      );
-      await loadUsers();
-    } catch (err) {
-      showToast("Gagal mengubah status admin: " + err.message, "err");
+    const adminsSet = new Set((currentData.admins || []).map((e) => String(e).toLowerCase()));
+    if (makeAdmin) {
+      adminsSet.add(email);
+    } else {
+      adminsSet.delete(email);
     }
+    currentData.admins = Array.from(adminsSet);
+    syncJsonPreview();
+    renderUsersTable();
+    showToast(makeAdmin ? `Admin ditambahkan: ${email}` : `Admin dicabut: ${email}`, "ok");
   };
 
-  $("toggleAddPhotoBtn")?.addEventListener("click", () => {
-    const wrap = $("addPhotoFormWrap");
-    const isHidden = wrap.style.display === "none";
-    wrap.style.display = isHidden ? "block" : "none";
-  });
-
-  $("cancelPhotoBtn")?.addEventListener("click", () => {
-    $("addPhotoFormWrap").style.display = "none";
-  });
-
-  $("newPhotoForm")?.addEventListener("submit", async (e) => {
+  $("addUserForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
-    const title = $("photoTitle").value.trim();
-    const access_role = $("photoRole").value;
-    const display_url = $("photoUrl").value.trim();
-    const is_published = $("photoPublished").checked;
+    const email = ($("newUserEmail")?.value || "").trim().toLowerCase();
+    const name = ($("newUserName")?.value || "").trim() || email.split("@")[0];
+    const role = ($("newUserRole")?.value || "MALE").toUpperCase();
+    const userStatus = ($("newUserStatus")?.value || "APPROVED").toUpperCase();
 
-    if (!title || !display_url) {
-      return showToast("Lengkapi judul dan URL foto.", "err");
-    }
+    if (!email) return showToast("Masukkan email pengguna.", "err");
 
+    currentData.users[email] = {
+      name,
+      role,
+      status: userStatus,
+    };
+    $("addUserForm").reset();
+    syncJsonPreview();
+    renderUsersTable();
+    showToast(`Data ${email} ditambahkan ke draf JSON.`, "ok");
+  });
+
+  $("copyJsonBtn")?.addEventListener("click", async () => {
+    const text = JSON.stringify(currentData, null, 2);
     try {
-      const { error } = await sb.from("photos").insert({
-        title,
-        access_role,
-        display_url,
-        is_published,
-      });
-
-      if (error) throw error;
-
-      showToast("Foto berhasil ditambahkan ke galeri.", "ok");
-      $("newPhotoForm").reset();
-      $("addPhotoFormWrap").style.display = "none";
-      await loadPhotos();
-      updateMetrics();
-    } catch (err) {
-      showToast("Gagal menyimpan foto: " + err.message, "err");
+      await navigator.clipboard.writeText(text);
+      showToast("JSON disalin ke clipboard. Tempel ke data/access.json.", "ok");
+    } catch (_) {
+      showToast("Salin manual dari kotak pratinjau JSON.", "err");
     }
   });
 
-  async function loadPhotos() {
+  $("downloadJsonBtn")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(currentData, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "access.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("File access.json diunduh.", "ok");
+  });
+
+  async function loadDrivePreview() {
     const grid = $("photosListGrid");
-    grid.innerHTML = '<p class="muted">Memuat galeri foto...</p>';
+    if (!grid || !store?.isDriveConfigured?.()) return;
+    grid.innerHTML = '<p class="muted">Memuat pratinjau foto Google Drive...</p>';
 
-    const { data, error } = await sb
-      .from("photos")
-      .select("id,title,access_role,display_url,is_published,created_at")
-      .order("created_at", { ascending: false });
+    const folderIds = store.getAllowedDriveFoldersFromRole("PUBLIC");
+    const seen = new Set();
+    const items = [];
 
-    if (error) {
-      grid.innerHTML = `<p class="status show err">${escapeHtml(error.message)}</p>`;
+    for (const folderId of folderIds) {
+      try {
+        const files = await store.fetchGoogleDriveFiles(folderId);
+        for (const f of files) {
+          if (!seen.has(f.id)) {
+            seen.add(f.id);
+            items.push(f);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if ($("statPhotos")) $("statPhotos").textContent = String(items.length);
+
+    if (!items.length) {
+      grid.innerHTML = '<p class="muted">Belum ada foto terdeteksi di folder Drive.</p>';
       return;
     }
 
-    allPhotosCache = data || [];
-    renderPhotos();
-  }
-
-  function renderPhotos() {
-    const grid = $("photosListGrid");
-    if (!allPhotosCache.length) {
-      grid.innerHTML = `
-        <div style="grid-column: 1 / -1; text-align: center; padding: 36px;" class="muted">
-          <p style="font-size: 1rem; margin-bottom: 6px;">Belum ada foto yang ditambahkan ke database.</p>
-          <small>Klik tombol "Tambah Foto Baru" di atas untuk menambahkan koleksi.</small>
-        </div>`;
-      return;
-    }
-
-    grid.innerHTML = allPhotosCache
-      .map(
-        (p) => `
-      <article class="photo-admin-card">
-        <div class="photo-thumb-wrap">
-          <img src="${escapeHtml(p.display_url)}" alt="${escapeHtml(p.title)}" loading="lazy" onerror="this.src='assets/Project/comingsoon-480.webp'">
-          <span class="badge badge-role" style="position: absolute; top: 10px; left: 10px;">
-            ${escapeHtml(ROLE_LABEL[p.access_role] || p.access_role)}
-          </span>
-        </div>
-        <div class="photo-card-body">
-          <h4>${escapeHtml(p.title)}</h4>
-          <small class="muted" style="font-size: 0.78rem;">
-            ${p.is_published ? "Dipublikasikan" : "Disembunyikan"}
-          </small>
-          <div class="photo-card-actions">
-            <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.76rem;" onclick="togglePublishPhoto('${p.id}', ${!p.is_published})">
-              ${p.is_published ? "Sembunyikan" : "Publikasikan"}
-            </button>
-            <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.76rem; border-color: rgba(239,68,68,0.5); color: #ef4444;" onclick="deletePhoto('${p.id}')">
-              Hapus
-            </button>
+    grid.innerHTML = items
+      .slice(0, 12)
+      .map((f) => {
+        const thumb = f.thumbnailLink
+          ? f.thumbnailLink.replace(/=s\d+$/, "=s600")
+          : `https://drive.google.com/thumbnail?id=${encodeURIComponent(f.id)}&sz=w600`;
+        return `
+        <article class="photo-admin-card">
+          <div class="photo-thumb-wrap">
+            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(f.name)}" loading="lazy">
           </div>
-        </div>
-      </article>`,
-      )
+          <div class="photo-card-body">
+            <h4>${escapeHtml(f.name)}</h4>
+            <small class="muted">ID: ${escapeHtml(f.id)}</small>
+          </div>
+        </article>`;
+      })
       .join("");
   }
 
-  window.togglePublishPhoto = async function (photoId, makePublished) {
-    try {
-      const { error } = await sb
-        .from("photos")
-        .update({ is_published: makePublished })
-        .eq("id", photoId);
-      if (error) throw error;
-      showToast(
-        makePublished ? "Foto dipublikasikan." : "Foto disembunyikan.",
-        "ok",
-      );
-      await loadPhotos();
-    } catch (err) {
-      showToast("Gagal update foto: " + err.message, "err");
+  async function checkCurrentSession() {
+    if (!store) return;
+
+    const rawData = await store.fetchAccessData(true);
+    currentData = {
+      admins: Array.isArray(rawData.admins)
+        ? rawData.admins.map((e) => String(e).toLowerCase())
+        : [],
+      users: typeof rawData.users === "object" && rawData.users ? rawData.users : {},
+    };
+
+    const { user, profile } = await store.getCurrentUserAndProfile(false);
+
+    if (!user) {
+      currentAdminEmail = null;
+      $("loginPanel").style.display = "block";
+      $("nonAdminNotice").style.display = "none";
+      $("dashboardPanel").style.display = "none";
+      $("logoutBtn").style.display = "none";
+      return;
     }
-  };
 
-  window.deletePhoto = async function (photoId) {
-    if (!confirm("Hapus foto ini secara permanen dari galeri?")) return;
-
-    try {
-      const { error } = await sb.from("photos").delete().eq("id", photoId);
-      if (error) throw error;
-      showToast("Foto berhasil dihapus.", "ok");
-      await loadPhotos();
-      updateMetrics();
-    } catch (err) {
-      showToast("Gagal menghapus foto: " + err.message, "err");
+    if (!profile?.is_admin) {
+      currentAdminEmail = null;
+      $("loginPanel").style.display = "none";
+      $("nonAdminNotice").style.display = "block";
+      $("loggedUserEmail").textContent = user.email;
+      $("dashboardPanel").style.display = "none";
+      $("logoutBtn").style.display = "inline-flex";
+      return;
     }
-  };
 
-  if (configured()) {
-    checkCurrentSession();
-    sb.auth.onAuthStateChange((_event, session) => {
-      if (session) checkCurrentSession();
-    });
+    currentAdminEmail = user.email.toLowerCase();
+    $("loginPanel").style.display = "none";
+    $("nonAdminNotice").style.display = "none";
+    $("dashboardPanel").style.display = "block";
+    $("logoutBtn").style.display = "inline-flex";
+    $("adminBadgeEmail").textContent = user.email;
+
+    syncJsonPreview();
+    renderUsersTable();
+    await loadDrivePreview();
   }
+
+  $("adminLoginForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = ($("loginEmail")?.value || "").trim().toLowerCase();
+    const feedback = $("loginFeedback");
+    if (!email) return;
+
+    store.setSession(email, email.split("@")[0]);
+    if (feedback) {
+      feedback.textContent = "Memeriksa hak akses pada data/access.json...";
+      feedback.className = "status show";
+      feedback.style.display = "block";
+    }
+    await checkCurrentSession();
+  });
+
+  $("switchAccountBtn")?.addEventListener("click", () => {
+    store.clearSession();
+    location.reload();
+  });
+
+  $("logoutBtn")?.addEventListener("click", () => {
+    store.clearSession();
+    showToast("Anda telah keluar.", "ok");
+    setTimeout(() => {
+      window.location.href = "index.html";
+    }, 400);
+  });
+
+  checkCurrentSession();
 })();
