@@ -53,9 +53,111 @@
       .skill-level-80 {
         width: 80%;
       }
+
+      .entry-gate {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: color-mix(in srgb, var(--bg) 88%, #000 12%);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .entry-gate[hidden] {
+        display: none;
+      }
+      .entry-gate__card {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.16);
+      }
+      .entry-gate__eyebrow {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .entry-gate__card h2 {
+        margin: 8px 0 10px;
+        font-family: var(--serif);
+        font-size: 1.75rem;
+        line-height: 1.18;
+      }
+      .entry-gate__desc {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-size: 0.94rem;
+        line-height: 1.6;
+      }
+      .entry-gate__btn {
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .entry-gate__status {
+        margin: 12px 0 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+        min-height: 1.2em;
+      }
+      body.auth-locked {
+        overflow: hidden;
+      }
+      .session-pill {
+        display: none;
+        align-items: center;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
     </style>
   </head>
   <body>
+    <div
+      id="entryAuthGate"
+      class="entry-gate"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="entryAuthTitle"
+    >
+      <div class="entry-gate__card">
+        <span class="entry-gate__eyebrow">Rizal Khaerul Anam</span>
+        <h2 id="entryAuthTitle">Masuk untuk melanjutkan</h2>
+        <p class="entry-gate__desc">
+          Gunakan akun Google Anda untuk mengakses portofolio dan galeri. Peran
+          pengguna dan admin dikenali secara otomatis oleh sistem.
+        </p>
+        <button
+          id="googleEntryLoginBtn"
+          type="button"
+          class="btn primary entry-gate__btn"
+        >
+          Lanjutkan dengan Google
+        </button>
+        <p
+          id="entryAuthStatus"
+          class="entry-gate__status"
+          role="status"
+          aria-live="polite"
+        ></p>
+      </div>
+    </div>
+
     <div class="cursor-glow" aria-hidden="true"></div>
     <a class="skip" href="#main">Lewati ke konten utama</a>
 
@@ -70,7 +172,22 @@
           ><a href="#contact">Kontak</a>
         </nav>
         <div class="actions">
-          <a class="btn btn-secondary" href="admin.html">Login Admin</a>
+          <span id="headerUserPill" class="session-pill"></span>
+          <a
+            id="headerAdminBtn"
+            class="btn btn-secondary"
+            href="admin.html"
+            style="display: none"
+            >Dashboard Admin</a
+          >
+          <button
+            id="headerLogoutBtn"
+            class="btn btn-secondary"
+            type="button"
+            style="display: none"
+          >
+            Keluar
+          </button>
           <a
             class="cv"
             href="assets/Rizal-Khaerul-Anam-CV.pdf"
@@ -628,6 +745,8 @@
       </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/auth-config.js"></script>
     <script src="js/main.js" defer></script>
     <script src="js/motion.js" defer></script>
   </body>
