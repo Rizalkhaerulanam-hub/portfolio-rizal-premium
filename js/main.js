@@ -1,263 +1,45 @@
-/* Portfolio Rizal — tema, navigasi responsif, dan formulir kontak. */
-(() => {
-  "use strict";
-  const root = document.documentElement;
-  const themeButton =
-    document.getElementById("theme") || document.getElementById("themeToggle");
-  const themeIcon = themeButton?.querySelector(".theme-icon");
-  const menuButton = document.getElementById("menuToggle");
-  const navMenu = document.getElementById("navMenu");
-  const contactForm = document.getElementById("f");
-  const certTriggers = document.querySelectorAll("[data-cert-modal]");
-  const certModal = document.getElementById("certModal");
-  const certModalTitle = document.getElementById("certTitle");
-  const certModalImg = certModal?.querySelector("img");
-  const closeCertButtons = document.querySelectorAll("[data-close-cert]");
-  const cursorGlow = document.querySelector(".cursor-glow");
-  let cursorTrail = document.querySelector(".cursor-trail");
-  const revealItems = document.querySelectorAll(
-    ".reveal, .card, .trait, .bar, .proof-item, .social a, .cert",
-  );
-  const emailTujuan = "rizal.khaerulanam25028@mhs.uingusdur.ac.id";
-
-  if (window.matchMedia("(pointer: fine)").matches) {
-    if (!cursorTrail) {
-      cursorTrail = document.createElement("div");
-      cursorTrail.className = "cursor-trail";
-      document.body.appendChild(cursorTrail);
-    }
-
-    let mouseX = window.innerWidth / 2;
-    let mouseY = window.innerHeight / 2;
-    let trailX = mouseX;
-    let trailY = mouseY;
-
-    const animateCursor = () => {
-      trailX += (mouseX - trailX) * 0.12;
-      trailY += (mouseY - trailY) * 0.12;
-      cursorTrail.style.transform = `translate(${trailX - 14}px, ${trailY - 14}px)`;
-      if (cursorGlow) {
-        const offset = cursorGlow.classList.contains("is-down") ? 18 : 11;
-        cursorGlow.style.transform = `translate(${mouseX - offset}px, ${mouseY - offset}px)`;
-      }
-      requestAnimationFrame(animateCursor);
-    };
-
-    window.addEventListener("pointermove", (event) => {
-      mouseX = event.clientX;
-      mouseY = event.clientY;
-    });
-
-    window.addEventListener("pointerdown", () =>
-      cursorGlow?.classList.add("is-down"),
-    );
-    window.addEventListener("pointerup", () =>
-      cursorGlow?.classList.remove("is-down"),
-    );
-
-    requestAnimationFrame(animateCursor);
-  }
-
-  if (revealItems.length) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12 },
-    );
-
-    revealItems.forEach((item) => observer.observe(item));
-  }
-
-  if (certTriggers.length && certModal) {
-    const openCertModal = (e) => {
-      const btn = e.currentTarget;
-      const title = btn.getAttribute("data-cert-title");
-      const imgSrc = btn.getAttribute("data-cert-img");
-      if (title && certModalTitle) certModalTitle.textContent = title;
-      if (imgSrc && certModalImg) {
-        certModalImg.src = imgSrc;
-        certModalImg.alt = title || "Sertifikat";
-      }
-      certModal.classList.add("is-open");
-      certModal.setAttribute("aria-hidden", "false");
-      document.body.classList.add("modal-open");
-    };
-
-    const closeCertModal = () => {
-      certModal.classList.remove("is-open");
-      certModal.setAttribute("aria-hidden", "true");
-      document.body.classList.remove("modal-open");
-    };
-
-    certTriggers.forEach((btn) => btn.addEventListener("click", openCertModal));
-    closeCertButtons.forEach((button) => {
-      button.addEventListener("click", closeCertModal);
-    });
-    certModal.addEventListener("click", (event) => {
-      if (event.target === certModal) closeCertModal();
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && certModal.classList.contains("is-open"))
-        closeCertModal();
-    });
-  }
-
-  try {
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme === "light" || savedTheme === "dark")
-      root.setAttribute("data-theme", savedTheme);
-  } catch (_) {}
-
-  if (themeButton) {
-    const updateThemeButton = () => {
-      const isDark = root.getAttribute("data-theme") === "dark";
-      if (themeIcon) themeIcon.textContent = isDark ? "☾" : "☼";
-      else themeButton.textContent = isDark ? "☾" : "☼";
-      themeButton.setAttribute("aria-pressed", String(isDark));
-      themeButton.setAttribute(
-        "aria-label",
-        isDark ? "Ganti ke tema terang" : "Ganti ke tema gelap",
-      );
-    };
-    updateThemeButton();
-    themeButton.addEventListener("click", () => {
-      const current = root.getAttribute("data-theme");
-      const prefersDark = window.matchMedia?.(
-        "(prefers-color-scheme: dark)",
-      ).matches;
-      root.setAttribute(
-        "data-theme",
-        (current ? current === "dark" : !!prefersDark) ? "light" : "dark",
-      );
-      try {
-        localStorage.setItem("theme", root.getAttribute("data-theme"));
-      } catch (_) {}
-      updateThemeButton();
-    });
-  }
-
-  if (menuButton && navMenu) {
-    const closeMenu = () => {
-      navMenu.classList.remove("is-open");
-      menuButton.setAttribute("aria-expanded", "false");
-      menuButton.setAttribute("aria-label", "Buka menu");
-    };
-    menuButton.addEventListener("click", () => {
-      const open = menuButton.getAttribute("aria-expanded") !== "true";
-      navMenu.classList.toggle("is-open", open);
-      menuButton.setAttribute("aria-expanded", String(open));
-      menuButton.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
-    });
-    navMenu.addEventListener("click", (event) => {
-      if (event.target.closest("a")) closeMenu();
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        closeMenu();
-        menuButton.focus();
-      }
-    });
-    window.addEventListener(
-      "resize",
-      () => {
-        if (window.matchMedia("(min-width: 861px)").matches) closeMenu();
-      },
-      { passive: true },
-    );
-  }
-
-  if (contactForm) {
-    contactForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (!contactForm.reportValidity()) return;
-      const data = new FormData(contactForm);
-      const body = `Nama: ${String(data.get("n") || "").trim()}\nEmail: ${String(data.get("e") || "").trim()}\n\n${String(data.get("m") || "").trim()}`;
-      window.location.href = `mailto:${emailTujuan}?subject=${encodeURIComponent("Pesan dari portofolio")}&body=${encodeURIComponent(body)}`;
-    });
-  }
-
-  /* ==========================================================
-     ENTRY ACCESS GATE & ROLE-BASED ADMIN NAVIGATION
-     ========================================================== */
-  const store = window.PortfolioAccess;
-  const entryGate = document.getElementById("entryAuthGate");
-  const entryForm = document.getElementById("entryAccessForm");
-  const entryEmailInput = document.getElementById("entryAccessEmail");
-  const entryNameInput = document.getElementById("entryAccessName");
-  const entryStatus = document.getElementById("entryAuthStatus");
-  const adminNavBtn = document.getElementById("headerAdminBtn");
-  const userSessionPill = document.getElementById("headerUserPill");
-  const userLogoutBtn = document.getElementById("headerLogoutBtn");
-
-  if (store && entryGate) {
-    if (entryForm) {
-      entryForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const emailVal = (entryEmailInput?.value || "").trim().toLowerCase();
-        const nameVal = (entryNameInput?.value || "").trim();
-        if (!emailVal) {
-          if (entryStatus) entryStatus.textContent = "Masukkan alamat email Anda.";
-          return;
-        }
-        store.setSession(emailVal, nameVal);
-        if (entryStatus) entryStatus.textContent = "Memverifikasi akses...";
-        await syncEntrySession();
-      });
-    }
-
-    if (userLogoutBtn) {
-      userLogoutBtn.addEventListener("click", () => {
-        store.clearSession();
-        window.location.reload();
-      });
-    }
-
-    const syncEntrySession = async () => {
-      try {
-        const { user, profile } = await store.getCurrentUserAndProfile();
-
-        if (!user) {
-          entryGate.hidden = false;
-          document.body.classList.add("auth-locked");
-          if (adminNavBtn) adminNavBtn.style.display = "none";
-          if (userSessionPill) userSessionPill.style.display = "none";
-          if (userLogoutBtn) userLogoutBtn.style.display = "none";
-          return;
-        }
-
-        entryGate.hidden = true;
-        document.body.classList.remove("auth-locked");
-
-        const isAdmin = Boolean(profile?.is_admin);
-        const displayName = profile?.full_name || user.email || "Pengunjung";
-
-        if (adminNavBtn) {
-          adminNavBtn.style.display = isAdmin ? "inline-flex" : "none";
-        }
-        if (userSessionPill) {
-          userSessionPill.textContent = isAdmin
-            ? `${displayName} · Admin`
-            : displayName;
-          userSessionPill.style.display = "inline-flex";
-        }
-        if (userLogoutBtn) {
-          userLogoutBtn.style.display = "inline-flex";
-        }
-      } catch (err) {
-        if (entryStatus) {
-          entryStatus.textContent =
-            "Gagal memuat data akses: " + (err.message || "Periksa data/access.json");
-        }
-      }
-    };
-
-    syncEntrySession();
-  }
-
+(()=>{
+const D=document,B=D.body,$=s=>D.querySelector(s),$$=s=>[...D.querySelectorAll(s)];
+const rm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let seen=0;try{seen=sessionStorage.getItem("rk_intro")}catch(e){}
+const intro=$("#intro");
+function done(){if(done.d)return;done.d=1;intro.classList.add("open");try{sessionStorage.setItem("rk_intro","1")}catch(e){}
+setTimeout(()=>{B.classList.remove("lock");B.classList.add("ready")},550);setTimeout(()=>intro.remove(),1500)}
+if(!intro||seen||rm){if(intro)intro.remove();B.classList.remove("lock");B.classList.add("ready")}
+else{const W=["WEB","DESAIN","VIDEO","FOTO","RIZAL"],iw=$("#iw"),ic=$("#ic"),sm=$("#seam"),T=3000,t0=performance.now();let k=-1;
+(function f(t){const p=Math.min((t-t0)/T,1),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+ic.textContent=String(Math.round(e*100)).padStart(3,"0");sm.style.transform="scaleX("+e+")";
+const n=Math.min(Math.floor(p*W.length),W.length-1);if(n!==k){k=n;iw.innerHTML="<span>"+W[n]+"</span>"}
+if(p<1&&!done.d)requestAnimationFrame(f);else setTimeout(done,250)})(t0);
+$("#sk").onclick=done;addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Enter")done()})}
+// tema
+const th=$("#th");th.onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==="dark";r.dataset.theme=d?"light":"dark";try{localStorage.setItem("rk_theme",r.dataset.theme)}catch(e){}};
+// reveal + progress
+const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{threshold:.12});
+$$(".rv").forEach(e=>io.observe(e));
+const bar=$("#bar");addEventListener("scroll",()=>{const h=D.documentElement;bar.style.transform="scaleX("+(h.scrollTop/(h.scrollHeight-h.clientHeight||1))+")"},{passive:true});
+// jam Jakarta
+const fm=new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Jakarta"});
+const tick=()=>{const s=fm.format(new Date()).replace(".",":");const c=$("#clk");if(c)c.textContent="Jakarta "+s+" WIB";$("#clk2").textContent="Waktu setempat "+s+" WIB"};tick();setInterval(tick,30000);
+// kursor + pratinjau proyek
+const cur=$(".cur"),pk=$(".peek"),pi=pk.firstElementChild;let mx=0,my=0,px=0,py=0,on=0;
+addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY;cur.style.transform="translate("+(mx-cur.offsetWidth/2)+"px,"+(my-cur.offsetHeight/2)+"px)"});
+$$("a,button,.row").forEach(e=>{e.addEventListener("mouseenter",()=>cur.classList.add("big"));e.addEventListener("mouseleave",()=>cur.classList.remove("big"))});
+if(matchMedia("(hover:hover) and (pointer:fine)").matches){
+$$("[data-pk]").forEach(r=>{r.addEventListener("mouseenter",()=>{pi.src=r.querySelector("img").src;pk.style.opacity=1;on=1});r.addEventListener("mouseleave",()=>{pk.style.opacity=0;on=0})});
+(function l(){px+=(mx-px)*.14;py+=(my-py)*.14;pk.style.transform="translate("+(px+28)+"px,"+(py-90)+"px) rotate("+((mx-px)*.04)+"deg)";requestAnimationFrame(l)})()}
+// sertifikat
+const cd=$("#cd");if(cd){$$("[data-c]").forEach(b=>b.onclick=()=>{$("#ci").src=b.dataset.c;$("#ct").textContent=b.dataset.t;cd.showModal()});
+$("#cx").onclick=()=>cd.close();cd.addEventListener("click",e=>{if(e.target===cd)cd.close()});
+}
+// kontak
+if($("#f")){
+$("#cp").onclick=async function(){try{await navigator.clipboard.writeText("rizal.khaerul.anam@gmail.com");this.textContent="Tersalin ✓"}catch(e){this.textContent="Salin manual ya"}setTimeout(()=>this.textContent="Salin email",2200)};
+$("#f").onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),b="Halo Rizal,\n\n"+d.get("m")+"\n\nSalam,\n"+d.get("n")+" ("+d.get("e")+")";location.href="mailto:rizal.khaerul.anam@gmail.com?subject="+encodeURIComponent("Proyek dari "+d.get("n"))+"&body="+encodeURIComponent(b)};
+}
+const pt=$(".pt"),mb=$("#mb"),mn=$("#mn");
+mb.onclick=()=>{const o=mn.classList.toggle("open");B.classList.toggle("lock",o);mb.setAttribute("aria-expanded",o);mb.textContent=o?"Tutup":"Menu"};
+$$("a[href]").forEach(a=>{const h=a.getAttribute("href");if(!h||h[0]==="#"||/^(https?:|mailto:|tel:)/.test(h)||/\.pdf$/.test(h)||a.target==="_blank")return;
+a.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();pt.classList.add("go");setTimeout(()=>{location.href=a.href},rm?0:460)})});
+addEventListener("pageshow",e=>{if(e.persisted){pt.classList.remove("go");mn.classList.remove("open");B.classList.remove("lock")}});
 })();
