@@ -27,7 +27,7 @@
     B.classList.remove("lock");
     B.classList.add("ready");
   } else {
-    const W = ["WEB", "DESAIN", "VIDEO", "FOTO", "RIZAL"],
+    const W = ["WEB", "DESAIN", "VIDEO", "FOTO", "DRONE", "RIZAL"],
       iw = $("#iw"),
       ic = $("#ic"),
       sm = $("#seam"),
@@ -231,6 +231,20 @@
       B.classList.remove("lock");
     }
   });
+  // video proyek drone: deteksi orientasi + cadangan bila file belum ada
+  const dv = $(".project-card video"),
+    dc = dv && dv.closest(".project-card");
+  if (dv) {
+    const bad = () => dc.classList.add("novid"),
+      ok = () => {
+        dc.classList.remove("novid");
+        dc.classList.toggle("vert", dv.videoHeight > dv.videoWidth);
+      };
+    dv.querySelector("source").addEventListener("error", bad);
+    dv.addEventListener("loadedmetadata", ok);
+    if (dv.readyState >= 1) ok();
+    else if (dv.networkState === 3) bad();
+  }
   // pemilih CV
   const cvd = $("#cvd"),
     cvb = $("#cvb");
